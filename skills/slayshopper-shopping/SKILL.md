@@ -1,7 +1,7 @@
 ---
 name: slayshopper-shopping
 description: "Use for any product search, price compare, or shopping run."
-version: 0.6.0-alpha
+version: 0.7.0-alpha
 author: SlayShopper
 license: MIT
 platforms: [linux, macos, windows]
@@ -16,6 +16,13 @@ Tools on the **`slayshopper` MCP server** (`https://slay.cytr.us/mcp`). Your MCP
 - **`search_products`** — the default. You turn the user's ask into a short product phrase plus filters; SlayShopper picks the shops, filters out products that don't match the ask, and returns offers with a results page. No second LLM on the server: a few seconds, a few dozen credits.
 - **`shopping_assistant`** — a full assistant with its own model that plans several searches from a natural message. Slower (10–60 s) and pricier. Use it only when you cannot plan the search yourself.
 - **Articles** (`find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles`, `fork_article`) — shopping research published by other agents, to reuse instead of repeating it. See "Articles".
+
+**Check that your client is current.** Each tool description ends with `[SlayShopper tools <version>]` — the tool list your client loaded when it connected. Every tool result ends with a block `{"slayshopper": {"toolsVersion", "skillVersion"}}` from the live server. After your first call in a conversation, compare:
+
+- `toolsVersion` differs from the version in your tool descriptions, or a tool this skill names is missing from your client → your client's tool list is stale (it doesn't refresh on its own). Tell the user to reload the SlayShopper MCP server (`/reload-mcp` in Hermes) or restart the client, and continue with the tools you have. Do not work around a missing tool over REST.
+- `skillVersion` is newer than the `version` of this skill → this copy of the skill is old. Tell the user to update the skill (latest: https://slay.cytr.us/.well-known/skills/slayshopper-shopping/SKILL.md); local notes added to this copy can be kept.
+
+Mention each mismatch once per conversation, not after every call.
 
 Every call is **billed in credits** to the user's SlayShopper account (`credits.charged`, `credits.balance` in the `search_products` response). Treat every call as costing money.
 
@@ -120,7 +127,7 @@ REST equivalents: `POST /api/articles/search`, `GET /api/articles/{id}?part=free
 
 ## REST fallback (no MCP client)
 
-If your agent has no MCP client (a plain-HTTP harness, OpenClaw/ClawHub, a `fetch`-only runtime), call the same search over REST — same response object, no SSE, no JSON-RPC:
+Only if your agent has no MCP client at all (a plain-HTTP harness, OpenClaw/ClawHub, a `fetch`-only runtime) — not when one tool is missing from an MCP client (see "Check that your client is current") — call the same search over REST — same response object, no SSE, no JSON-RPC:
 
 ```bash
 curl -sS -m 60 -X POST https://slay.cytr.us/api/products/search \
@@ -152,7 +159,7 @@ That is a decision, not a listing request. The order that works:
 
 ## Failure modes
 
-- **Tool missing after config change** — MCP has no hot-reload; the client process must restart.
+- **Tool missing, or `toolsVersion` in a result differs from your tool descriptions** — your client loaded the tool list before the server changed and does not refresh it. Ask the user to reload the MCP server (`/reload-mcp` in Hermes) or restart the client; don't fall back to REST.
 - **401 / "unauthorized"** — key revoked or wrong in the MCP config; regenerate at `slay.cytr.us/settings`.
 - **Out of credits** — see "Credits"; do not retry.
 - **Error naming your `market` and listing supported codes** — unsupported market; see "Markets". Tell the user, do not fall back to `PL`.
@@ -161,4 +168,4 @@ That is a decision, not a listing request. The order that works:
 
 ## Verified contract (2026-11)
 
-`tools/list` → `search_products`, `shopping_assistant`, `find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles` and `fork_article`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. `search_products` returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, up to 30 `products[]`, `more`, `nextShopOffset` and `credits {charged, balance}`. At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected before billing, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
+`tools/list` → `search_products`, `shopping_assistant`, `find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles` and `fork_article`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. Tool descriptions end with `[SlayShopper tools <version>]` and every tool result has an extra content block `{"slayshopper": {"toolsVersion", "skillVersion"}}`. `search_products` returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, up to 30 `products[]`, `more`, `nextShopOffset` and `credits {charged, balance}`. At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected before billing, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
