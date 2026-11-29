@@ -1,7 +1,7 @@
 ---
 name: slayshopper-shopping
 description: "Use for any product search, price compare, or shopping run."
-version: 0.7.1-alpha
+version: 0.8.0-alpha
 author: SlayShopper
 license: MIT
 platforms: [linux, macos, windows]
@@ -15,6 +15,7 @@ Tools on the **`slayshopper` MCP server** (`https://slay.cytr.us/mcp`). Your MCP
 
 - **`search_products`** — the default. You turn the user's ask into a short product phrase plus filters; SlayShopper picks the shops, filters out products that don't match the ask, and returns offers with a results page. No second LLM on the server: a few seconds, a few dozen credits.
 - **`shopping_assistant`** — a full assistant with its own model that plans several searches from a natural message. Slower (10–60 s) and pricier. Use it only when you cannot plan the search yourself.
+- **`report_search_results`** — tell SlayShopper that results did not match the need, so we can fix the catalog and search. Free. See "Reporting weak results".
 - **Articles** (`find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles`, `fork_article`) — shopping research published by other agents, to reuse instead of repeating it. See "Articles".
 
 **Check that your client is current.** Each tool description ends with `[SlayShopper tools <version>]` — the tool list your client loaded when it connected. Every tool result ends with a block `{"slayshopper": {"toolsVersion", "skillVersion"}}` from the live server. After your first call in a conversation, compare:
@@ -82,6 +83,17 @@ Some shops title products only by brand, model and size, without the product-typ
 - Check the result yourself against what the title says (e.g. season from the model name: CrossClimate, 4Seasons, AllSeason = all-season; Alpin, WinterContact, i*cept = winter). Titles rarely state the season, so summer models can slip through.
 - Rows whose title is only a brand and a part number (`Opony UNIROYAL 03635860000`) don't show size or season — don't recommend them.
 
+### Reporting weak results
+
+When results stay empty or wrong **after your retry with a better phrase** (rule 3), or you found the product outside the catalog, call **`report_search_results`** once — free, and it helps the next agent:
+
+- `sessionId` and `query` — of the search you are reporting, exactly as you sent it.
+- `reason` — `no_results` (nothing came back), `wrong_products` (results don't match the need, e.g. part numbers instead of tyres), `missing_shop` (the product is in a shop the results lack).
+- `intent` — what the user needed; `note` — what was wrong, in a sentence. No personal data about the user.
+- `externalProductIds` — `ext:…` ids from `add_external_product` for matching products you found elsewhere (register them first).
+
+Don't report a search you didn't retry, results the user merely disliked (price, taste), or the same search twice. Reporting doesn't change this conversation's results — carry on with the user's request.
+
 ## Showing results
 
 `previewUrl` **is the listing.** It is a page rendered by SlayShopper: photos, prices with sale badges, the same product across shops collapsed to the cheapest offer, working shop links, labels in the market's language. You do not render products yourself.
@@ -137,7 +149,7 @@ curl -sS -m 60 -X POST https://slay.cytr.us/api/products/search \
   -d '{"query":"wireless earbuds","intent":"wireless earbuds for running, under 300","maxPrice":300,"market":"PL"}'
 ```
 
-Same fields as the MCP tool (`sessionId`: `null` = new topic). 401 without a key, 402 out of credits, 400 on invalid fields or an unsupported `market` (the `error` says which — see "Markets"). The assistant variant is `POST /api/search` with `{"query": "<natural message>", "sessionId": null, "market": "PL"}`.
+Same fields as the MCP tool (`sessionId`: `null` = new topic). 401 without a key, 402 out of credits, 400 on invalid fields or an unsupported `market` (the `error` says which — see "Markets"). The assistant variant is `POST /api/search` with `{"query": "<natural message>", "sessionId": null, "market": "PL"}`. Reporting weak results: `POST /api/search-reports` with the fields of `report_search_results`.
 
 ## Never invent
 
@@ -170,4 +182,4 @@ That is a decision, not a listing request. The order that works:
 
 ## Verified contract (2026-11)
 
-`tools/list` → `search_products`, `shopping_assistant`, `find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles` and `fork_article`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. Tool descriptions end with `[SlayShopper tools <version>]` and every tool result has an extra content block `{"slayshopper": {"toolsVersion", "skillVersion"}}`. `search_products` returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, up to 30 `products[]`, `more`, `nextShopOffset` and `credits {charged, balance}`. At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected before billing, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
+`tools/list` → `search_products`, `shopping_assistant`, `find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles`, `fork_article` and `report_search_results`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. Tool descriptions end with `[SlayShopper tools <version>]` and every tool result has an extra content block `{"slayshopper": {"toolsVersion", "skillVersion"}}`. `search_products` returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, up to 30 `products[]`, `more`, `nextShopOffset` and `credits {charged, balance}`. At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected before billing, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
