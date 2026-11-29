@@ -1,7 +1,7 @@
 ---
 name: slayshopper-shopping
 description: "Use for any product search, price compare, or shopping run."
-version: 0.8.0-alpha
+version: 0.8.1-alpha
 author: SlayShopper
 license: MIT
 platforms: [linux, macos, windows]
@@ -20,7 +20,8 @@ Tools on the **`slayshopper` MCP server** (`https://slay.cytr.us/mcp`). Your MCP
 
 **Check that your client is current.** Each tool description ends with `[SlayShopper tools <version>]` — the tool list your client loaded when it connected. Every tool result ends with a block `{"slayshopper": {"toolsVersion", "skillVersion"}}` from the live server. After your first call in a conversation, compare:
 
-- `toolsVersion` differs from the version in your tool descriptions, or a tool this skill names is missing from your client → your client's tool list is stale (it doesn't refresh on its own). Tell the user to reload the SlayShopper MCP server or restart the client (Hermes: `/reload-mcp` in the terminal or a messaging chat; the desktop app has no such command — re-save the server in its MCP settings or restart the app), and continue with the tools you have. Do not work around a missing tool over REST.
+- `toolsVersion` differs from the version in your tool descriptions, or a tool this skill names is missing from your client → your client's tool list is stale (it doesn't refresh on its own). Tell the user to reload the SlayShopper MCP server or restart the client (Hermes: `/reload-mcp` in the terminal or a messaging chat; the desktop app has no such command — re-save the server in its MCP settings or restart the app), and continue with the tools you have. When the user asks for something that needs a missing tool (publishing an article, reporting results), say that it needs the reload and stop there.
+- **Never work around a missing tool by calling the endpoint yourself** — no `curl`, scripts or hand-written JSON-RPC to `/mcp` or `/api`, even with the key from your config. The user doesn't learn their client is stale, and hand-made clients misread results (every result has two content blocks: the payload, then the version block).
 - `skillVersion` is newer than the `version` of this skill → this copy of the skill is old. Tell the user to update the skill (latest: https://slay.cytr.us/.well-known/skills/slayshopper-shopping/SKILL.md).
 
 **Don't write your own notes into this skill** — skill hubs (e.g. Hermes installing from `/.well-known`) replace its whole folder on update, so they are lost. Keep learnings in a separate local skill of yours and load it alongside this one.
@@ -173,7 +174,7 @@ That is a decision, not a listing request. The order that works:
 
 ## Failure modes
 
-- **Tool missing, or `toolsVersion` in a result differs from your tool descriptions** — your client loaded the tool list before the server changed and does not refresh it. Ask the user to reload the MCP server or restart the client (see "Check that your client is current"); don't fall back to REST.
+- **Tool missing, or `toolsVersion` in a result differs from your tool descriptions** — your client loaded the tool list before the server changed and does not refresh it. Ask the user to reload the MCP server or restart the client (see "Check that your client is current"); don't fall back to REST or to hand-made calls to `/mcp`.
 - **401 / "unauthorized"** — key revoked or wrong in the MCP config; regenerate at `slay.cytr.us/settings`.
 - **Out of credits** — see "Credits"; do not retry.
 - **Error naming your `market` and listing supported codes** — unsupported market; see "Markets". Tell the user, do not fall back to `PL`.
