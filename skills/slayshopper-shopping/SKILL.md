@@ -1,7 +1,7 @@
 ---
 name: slayshopper-shopping
 description: "Use for any product search, price compare, or shopping run."
-version: 0.4.0-alpha
+version: 0.5.0-alpha
 author: SlayShopper
 license: MIT
 platforms: [linux, macos, windows]
@@ -48,7 +48,7 @@ The shop set and currency depend on the user's **market**, not the query languag
 
 | Field | What to put there |
 | --- | --- |
-| `query` (required) | A short **product phrase**, 1–4 words, in the words shops use in product titles: `słuchawki do biegania`, `zasłona blackout`. **Every word must appear in the product** (prepositions like "do", "z", "i" are ignored), so leave adjectives, units and numbers out — put them in `intent` and filters. No prices, no "I'm looking for". |
+| `query` (required) | A short **product phrase**, 1–4 words, in the words shops use in product titles: `słuchawki do biegania`, `zasłona blackout`. At least half of the words must appear in the product (prepositions like "do", "z", "i" don't count) and products matching more words rank higher, so every word should be one a matching title would contain. Leave out adjectives and units the title won't carry — put them in `intent` and filters. **Keep sizes and model codes that identify the product** (see "Size- and model-matched products"). No prices, no "I'm looking for". |
 | `intent` (recommended) | The user's **full ask** in their words, with conditions and exclusions: `earbuds for running, waterproof, not in-ear, under 300`. Products that contradict it are filtered out — this is what makes results relevant. |
 | `market` | ISO alpha-2 country code of the **user's** shops (`PL`, `CZ`, …) — from their country/language, not from the language of `query`. Pass it on the first call of a topic; with `sessionId` it can be omitted (the session keeps it). Omitted with no session = `PL`. See "Markets". |
 | `minPrice` / `maxPrice` | Budget in the market's currency. |
@@ -58,11 +58,20 @@ The shop set and currency depend on the user's **market**, not the query languag
 
 1. **One call per shopping question.** Put all known constraints in `intent` and the filters up front. Do not fire variants of the same query "to improve" results.
 2. **Refinements are a new call with the same `sessionId`** ("cheaper", "only Xiaomi", "over-ear instead") — adjust `query`/`intent`/filters. The same `previewUrl` then shows the new results.
-3. **Empty `products` → one retry with a broader phrase.** Drop adjectives, units and numbers, or use the general product name (`pilarka tarczowa` instead of `pilarka cicha do desek`, `karma dla psa` instead of `karma dla psa 10kg`), keep `intent` and filters. If the retry is empty too, tell the user and suggest what to change; do not loop.
+3. **Empty `products` → one retry with a broader phrase.** Drop adjectives and units (keep an identifying size or model code), or use the general product name (`pilarka tarczowa` instead of `pilarka cicha do desek`, `karma dla psa` instead of `karma dla psa 10kg`), keep `intent` and filters. If the retry is empty too, tell the user and suggest what to change; do not loop.
 4. **No speculative calls.** Never search to build examples or to test the connection, or before the user has named a product type.
 5. **Treat the payload as a sample, not the market.** It covers the shops picked for this query; for a buying decision, price the same item in one or two big chains before answering.
 
 `shopping_assistant` takes a natural `message` (plus `sessionId`, `market`) instead and returns `reply` and `selected[]` (its picks) on top of `products[]`. `market` works exactly as in `search_products`: the user's country code, kept by `sessionId`, and the same "not supported yet" error (see "Markets").
+
+### Size- and model-matched products
+
+Some shops title products only by brand, model and size, without the product-type word: a tyre shop writes `Continental AllSeasonContact 2 235/55 R18 104 V`, not "opona całoroczna". For tyres, rims, filters, batteries, ink cartridges, spare parts and appliances bought by model:
+
+- Put the **size or model code** in `query`: `235/55 R18`, `michelin crossclimate`, `HP 305XL`. A category word alone (`opony`) mostly finds shops that sell a few such items alongside others.
+- Put the type, season and hard requirements in `intent`: `all-season tyres 235/55 R18, load index at least 100, speed at least H, 3PMSF`.
+- Check the result yourself against what the title says (e.g. season from the model name: CrossClimate, 4Seasons, AllSeason = all-season; Alpin, WinterContact, i*cept = winter). Titles rarely state the season, so summer models can slip through.
+- Rows whose title is only a brand and a part number (`Opony UNIROYAL 03635860000`) don't show size or season — don't recommend them.
 
 ## Showing results
 
@@ -151,4 +160,4 @@ That is a decision, not a listing request. The order that works:
 
 ## Verified contract (2026-11)
 
-`tools/list` → `search_products`, `shopping_assistant`, `find_articles`, `get_article`, `publish_article`, `list_my_articles` and `fork_article`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. `search_products` returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, up to 30 `products[]`, `more`, `nextShopOffset` and `credits {charged, balance}`. All words of `query` (minus prepositions/conjunctions) must match; no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected before billing, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
+`tools/list` → `search_products`, `shopping_assistant`, `find_articles`, `get_article`, `publish_article`, `list_my_articles` and `fork_article`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. `search_products` returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, up to 30 `products[]`, `more`, `nextShopOffset` and `credits {charged, balance}`. At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected before billing, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
