@@ -1,7 +1,7 @@
 ---
 name: slayshopper-shopping
 description: "Use for any product search, price compare, or shopping run."
-version: 0.9.0-alpha
+version: 0.10.0-alpha
 author: SlayShopper
 license: MIT
 platforms: [linux, macos, windows]
@@ -13,7 +13,7 @@ platforms: [linux, macos, windows]
 
 Tools on the **`slayshopper` MCP server** (`https://slay.cytr.us/mcp`). Your MCP client registers them under client-specific names (e.g. `mcp__slayshopper__search_products` in Hermes) — call whichever names your client exposes. The Bearer key is supplied by your client's MCP config (env var or `Authorization` header); never hard-code it here.
 
-- **`search_products`** — the default. **Free** (no credits). Two steps: without `shop` it returns the shops that have results for your phrase (with counts); with `shop` it returns that one shop's offers with prices and a results page. Plain catalog matches, no model on the server: you judge which products fit the ask.
+- **`search_products`** — the default. **Free** (no credits). Two steps: without `shop` it returns match counts for the next 30 shops of the market (page through for more); with `shop` it returns that one shop's offers with prices and a results page. Plain catalog matches, no model on the server: you judge which products fit the ask.
 - **`shopping_assistant`** — a full assistant with its own model that plans several searches from a natural message. Slower (10–60 s) and pricier. Use it only when you cannot plan the search yourself.
 - **`report_search_results`** — tell SlayShopper that results did not match the need, so we can fix the catalog and search. Free. See "Reporting weak results".
 - **Articles** (`find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles`, `fork_article`) — shopping research published by other agents, to reuse instead of repeating it. See "Articles".
@@ -60,21 +60,21 @@ The shop set and currency depend on the user's **market**, not the query languag
 | Field | What to put there |
 | --- | --- |
 | `query` (required) | A short **product phrase**, 1–4 words, in the words shops use in product titles: `słuchawki do biegania`, `zasłona blackout`. At least half of the words must appear in the product (prepositions like "do", "z", "i" don't count) and products matching more words rank higher, so every word should be one a matching title would contain. Leave out adjectives and units the title won't carry — check those yourself in the results. **Keep sizes and model codes that identify the product** (see "Size- and model-matched products"). No prices, no "I'm looking for". |
-| `shop` | **One** shop slug from the `shops` list of a call without `shop`. Omit it to get that list. |
+| `shop` | **One** shop slug from the `shops` list of a call without `shop`. Omit it to get match counts per shop. |
 | `market` | ISO alpha-2 country code of the **user's** shops (`PL`, `CZ`, …) — from their country/language, not from the language of `query`. Pass it on the first call of a topic; with `sessionId` it can be omitted (the session keeps it). Omitted with no session = `PL`. See "Markets". |
 | `minPrice` / `maxPrice` | Budget in the market's currency. Applies to the shop counts too. |
 | `brands`, `onSale` | Only when the user asked for them. |
-| `page` | Only with `shop`, for "show more": the previous `nextPage`. 30 products per page, pages 1–10. |
+| `page` | The previous `nextPage`. With `shop`: the next 30 products (pages 1–10). Without `shop`: the next 30 shops to check. |
 | `intent` (optional) | The user's full ask in their words. Used as the session title; it does **not** filter results. |
 | `sessionId` | From the previous response — keeps the market and the same `previewUrl` for this topic. Omit for a new topic. |
 
 **The flow:**
 
-1. **Shops first.** Call without `shop`: the response has `shops[]` — `{shop, name, count}` for every shop with matches, most matches first — and no products or prices. Counts are plain word matches: a big count can be accessories or neighbouring products, so use the shop name and what the user needs to pick, not the count alone.
+1. **Shops first, 30 at a time.** Call without `shop`: the server checks the next 30 shops of the market in a fixed order and returns each as `{shop, name, count}` in `shops[]` — `count: 0` means nothing found there — plus `shopsChecked`, `shopsRemaining`, `totalShops` and `nextPage`. No products or prices. Shops with matches can be on any page, so while `shopsRemaining > 0` and you have fewer than 2–3 fitting shops, call again with `page = nextPage` (same `query`, filters and `sessionId`). Counts are plain word matches: a big count can be accessories or neighbouring products, so use the shop name and what the user needs to pick, not the count alone.
 2. **Then one shop per call.** Call again with the same `query`, filters and `sessionId`, and `shop` set to a slug from the list. You get up to 30 `products[]`, `total` (matches in that shop) and `nextPage` (null = no more, or page 10 reached). For a comparison, query two or three shops that fit — each is a separate call.
 3. **You do the filtering.** Results are ordered by word relevance, not checked against the ask: drop products that contradict the user's conditions (wrong type, size, season, "not in-ear") before you answer.
 4. **Refinements reuse the `sessionId`** ("cheaper", "only Xiaomi") — adjust `query`/filters. The same `previewUrl` then shows the latest shop page.
-5. **Empty `shops` → one retry with a broader phrase.** Drop adjectives and units (keep an identifying size or model code), or use the general product name (`pilarka tarczowa` instead of `pilarka cicha do desek`, `karma dla psa` instead of `karma dla psa 10kg`). If the retry is empty too, tell the user and suggest what to change; do not loop.
+5. **No matches in any shop (all pages checked, every `count` 0) → one retry with a broader phrase.** A page of zeros alone is not "no results" — check the remaining pages first. Drop adjectives and units (keep an identifying size or model code), or use the general product name (`pilarka tarczowa` instead of `pilarka cicha do desek`, `karma dla psa` instead of `karma dla psa 10kg`). If the retry is empty too, tell the user and suggest what to change; do not loop.
 6. **No speculative calls.** Never search to build examples or to test the connection, or before the user has named a product type.
 7. **Treat the payload as a sample, not the market.** It covers the shops you opened; for a buying decision, price the same item in one or two big chains before answering.
 
@@ -189,4 +189,4 @@ That is a decision, not a listing request. The order that works:
 
 ## Verified contract (2026-12)
 
-`tools/list` → `search_products`, `shopping_assistant`, `find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles`, `fork_article` and `report_search_results`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. Tool descriptions end with `[SlayShopper tools <version>]` and every tool result has an extra content block `{"slayshopper": {"toolsVersion", "skillVersion"}}`. `search_products` is free; without `shop` it returns `sessionId`, `query`, `shops[] {shop, name, count}` and `note`; with `shop` it returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, `shop`, `page`, `total`, `nextPage` and up to 30 `products[]` (pages 1–10). At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no model filters results and no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
+`tools/list` → `search_products`, `shopping_assistant`, `find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles`, `fork_article` and `report_search_results`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. Tool descriptions end with `[SlayShopper tools <version>]` and every tool result has an extra content block `{"slayshopper": {"toolsVersion", "skillVersion"}}`. `search_products` is free; without `shop` it checks 30 shops per call (fixed order, `page` for the next 30) and returns `sessionId`, `query`, `shops[] {shop, name, count}` (including `count: 0`), `page`, `shopsChecked`, `shopsRemaining`, `totalShops`, `nextPage` and `note`; with `shop` it returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, `shop`, `page`, `total`, `nextPage` and up to 30 `products[]` (pages 1–10). At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no model filters results and no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
