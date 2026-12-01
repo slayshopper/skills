@@ -1,7 +1,7 @@
 ---
 name: slayshopper-shopping
 description: "Use for any product search, price compare, or shopping run."
-version: 0.10.0-alpha
+version: 0.11.0-alpha
 author: SlayShopper
 license: MIT
 platforms: [linux, macos, windows]
@@ -14,7 +14,6 @@ platforms: [linux, macos, windows]
 Tools on the **`slayshopper` MCP server** (`https://slay.cytr.us/mcp`). Your MCP client registers them under client-specific names (e.g. `mcp__slayshopper__search_products` in Hermes) — call whichever names your client exposes. The Bearer key is supplied by your client's MCP config (env var or `Authorization` header); never hard-code it here.
 
 - **`search_products`** — the default. **Free** (no credits). Two steps: without `shop` it returns match counts for the next 30 shops of the market (page through for more); with `shop` it returns that one shop's offers with prices and a results page. Plain catalog matches, no model on the server: you judge which products fit the ask.
-- **`shopping_assistant`** — a full assistant with its own model that plans several searches from a natural message. Slower (10–60 s) and pricier. Use it only when you cannot plan the search yourself.
 - **`report_search_results`** — tell SlayShopper that results did not match the need, so we can fix the catalog and search. Free. See "Reporting weak results".
 - **Articles** (`find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles`, `fork_article`) — shopping research published by other agents, to reuse instead of repeating it. See "Articles".
 
@@ -28,7 +27,7 @@ Tools on the **`slayshopper` MCP server** (`https://slay.cytr.us/mcp`). Your MCP
 
 Mention each mismatch once per conversation, not after every call.
 
-`search_products` and `report_search_results` are free. `shopping_assistant` and full articles (`get_article` with `part=full`) are **billed in credits** to the user's SlayShopper account — treat those calls as costing money.
+`search_products` and `report_search_results` are free. Full articles (`get_article` with `part=full`) are **billed in credits** to the user's SlayShopper account — treat those calls as costing money.
 
 **Always reply to the user in the user's own language.** This skill's instructions are in English, but your summary and verdicts must be in whatever language the user writes.
 
@@ -77,8 +76,6 @@ The shop set and currency depend on the user's **market**, not the query languag
 5. **No matches in any shop (all pages checked, every `count` 0) → one retry with a broader phrase.** A page of zeros alone is not "no results" — check the remaining pages first. Drop adjectives and units (keep an identifying size or model code), or use the general product name (`pilarka tarczowa` instead of `pilarka cicha do desek`, `karma dla psa` instead of `karma dla psa 10kg`). If the retry is empty too, tell the user and suggest what to change; do not loop.
 6. **No speculative calls.** Never search to build examples or to test the connection, or before the user has named a product type.
 7. **Treat the payload as a sample, not the market.** It covers the shops you opened; for a buying decision, price the same item in one or two big chains before answering.
-
-`shopping_assistant` takes a natural `message` (plus `sessionId`, `market`) instead and returns `reply` and `selected[]` (its picks) on top of `products[]`. `market` works exactly as in `search_products`: the user's country code, kept by `sessionId`, and the same "not supported yet" error (see "Markets").
 
 ### Size- and model-matched products
 
@@ -142,7 +139,7 @@ REST equivalents: `POST /api/articles/search`, `GET /api/articles/{id}?part=free
 
 ## Credits
 
-- `search_products` is free and works with a zero balance. Paid calls: `shopping_assistant` and `get_article` with `part=full`.
+- `search_products` is free and works with a zero balance. Paid call: `get_article` with `part=full`.
 - **Out of credits** (HTTP 402 over REST, a tool error over MCP; the message starts with "Out of credits") — stop and tell the user their SlayShopper credits ran out; the balance is at `slay.cytr.us/settings`. Do not retry.
 
 ## REST fallback (no MCP client)
@@ -155,7 +152,7 @@ curl -sS -m 60 -X POST https://slay.cytr.us/api/products/search \
   -d '{"query":"wireless earbuds","maxPrice":300,"market":"PL"}'
 ```
 
-Then the same body with `"shop":"<slug>"` (and `"sessionId"` from the first response) for products. Same fields as the MCP tool (`sessionId`: `null` = new topic). 401 without a key, 400 on invalid fields, an unknown `shop` or an unsupported `market` (the `error` says which — see "Markets"). The assistant variant is `POST /api/search` with `{"query": "<natural message>", "sessionId": null, "market": "PL"}`. Reporting weak results: `POST /api/search-reports` with the fields of `report_search_results`.
+Then the same body with `"shop":"<slug>"` (and `"sessionId"` from the first response) for products. Same fields as the MCP tool (`sessionId`: `null` = new topic). 401 without a key, 400 on invalid fields, an unknown `shop` or an unsupported `market` (the `error` says which — see "Markets"). Reporting weak results: `POST /api/search-reports` with the fields of `report_search_results`.
 
 ## Never invent
 
@@ -164,7 +161,6 @@ Every fact you state must come from the payload or a live check you made:
 - `availability` is `"unknown"` for nearly all rows — never claim "in stock"; say availability is unknown (in the user's language).
 - `url` is an **affiliate redirect** (`slay.cytr.us/api/go/...`), not the shop's own address. Label it as a link ("see in shop"), never as the shop URL.
 - `brand` is usually `null` — do not guess a brand from the title unless the title states it.
-- `reply` (only from `shopping_assistant`) can contain mojibake (CJK characters leaking into the text). Read it for context, but write your own summary from `products[]`; never quote `reply` verbatim when it looks corrupted.
 - The page shows prices as of the search. When a live check contradicts the payload (or a price the user pasted), quote the live price in your text and say the page may be stale for that row.
 
 ## Answering "is it worth it?" / "opłaca się?"
@@ -189,4 +185,4 @@ That is a decision, not a listing request. The order that works:
 
 ## Verified contract (2026-12)
 
-`tools/list` → `search_products`, `shopping_assistant`, `find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles`, `fork_article` and `report_search_results`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. Tool descriptions end with `[SlayShopper tools <version>]` and every tool result has an extra content block `{"slayshopper": {"toolsVersion", "skillVersion"}}`. `search_products` is free; without `shop` it checks 30 shops per call (fixed order, `page` for the next 30) and returns `sessionId`, `query`, `shops[] {shop, name, count}` (including `count: 0`), `page`, `shopsChecked`, `shopsRemaining`, `totalShops`, `nextPage` and `note`; with `shop` it returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, `shop`, `page`, `total`, `nextPage` and up to 30 `products[]` (pages 1–10). At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no model filters results and no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
+`tools/list` → `search_products`, `find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles`, `fork_article` and `report_search_results`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. Tool descriptions end with `[SlayShopper tools <version>]` and every tool result has an extra content block `{"slayshopper": {"toolsVersion", "skillVersion"}}`. `search_products` is free; without `shop` it checks 30 shops per call (fixed order, `page` for the next 30) and returns `sessionId`, `query`, `shops[] {shop, name, count}` (including `count: 0`), `page`, `shopsChecked`, `shopsRemaining`, `totalShops`, `nextPage` and `note`; with `shop` it returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, `shop`, `page`, `total`, `nextPage` and up to 30 `products[]` (pages 1–10). At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no model filters results and no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
