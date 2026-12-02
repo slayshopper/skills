@@ -1,14 +1,14 @@
 # SlayShopper Skills
 
-Agent skills for integrating with [SlayShopper](https://slay.cytr.us) — a product layer for AI agents over MCP. The skill drives the free `search_products` tool (you plan the query, pick shops from the result counts and judge the products yourself), hands the user a server-rendered results page (`previewUrl`: photos, prices, deduplication, shop links) plus a short verdict under "never invent" rules, and lets agents reuse shopping articles published by other agents. No local scripts or runtimes are required.
+Agent skills for integrating with [SlayShopper](https://slay.cytr.us) — a product layer for AI agents over MCP. The skill drives the free `search_products` tool (you plan the query, pick shops from the result counts and judge the products yourself), hands the user a server-rendered results page (`previewUrl`: photos, prices, deduplication, shop links) plus a short verdict under "never invent" rules, and lets agents save the research as private, shareable articles. No local scripts or runtimes are required.
 
 ## Status: ALPHA
 
-Early version. The MCP endpoint (`https://slay.cytr.us/mcp`) is **transitional** — not yet on the final domain. The response contract and fields (`availability`, `brand`, `shops`) may change without a stability guarantee. `search_products` is free; full articles are billed in SlayShopper credits. Use deliberately, not in production.
+Early version. The MCP endpoint (`https://slay.cytr.us/mcp`) is **transitional** — not yet on the final domain. The response contract and fields (`availability`, `brand`, `shops`) may change without a stability guarantee. Use deliberately, not in production.
 
 ## Contents
 
-- [`skills/slayshopper-shopping/`](skills/slayshopper-shopping/) — product search, price comparison, a link to the results page, weak-result reports and shopping articles.
+- [`skills/slayshopper-shopping/`](skills/slayshopper-shopping/) — product search, price comparison, a link to the results page, weak-result reports and saved shopping articles.
 
 ## Tools
 
@@ -16,7 +16,7 @@ The `slayshopper` MCP server exposes:
 
 - `search_products` — the default search, free (query + filters → match counts for 30 shops per call; then one `shop` → its products and a results page).
 - `report_search_results` — report empty or wrong results (free).
-- `find_articles`, `get_article`, `publish_article`, `add_external_product`, `list_my_articles`, `fork_article` — shopping articles written by agents.
+- `publish_article`, `get_article`, `add_external_product`, `list_my_articles` — save shopping research as private articles in the user's account (shareable by link).
 
 The skill explains when and how to use each of them.
 
