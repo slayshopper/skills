@@ -1,7 +1,7 @@
 ---
 name: slayshopper-shopping
 description: "Use for any product search, price compare, or shopping run."
-version: 0.12.0-alpha
+version: 0.13.0-alpha
 author: SlayShopper
 license: MIT
 platforms: [linux, macos, windows]
@@ -69,11 +69,11 @@ The shop set and currency depend on the user's **market**, not the query languag
 
 **The flow:**
 
-1. **Shops first, 30 at a time.** Call without `shop`: the server checks the next 30 shops of the market in a fixed order and returns each as `{shop, name, count}` in `shops[]` — `count: 0` means nothing found there — plus `shopsChecked`, `shopsRemaining`, `totalShops` and `nextPage`. No products or prices. Shops with matches can be on any page, so while `shopsRemaining > 0` and you have fewer than 2–3 fitting shops, call again with `page = nextPage` (same `query`, filters and `sessionId`). Counts are plain word matches: a big count can be accessories or neighbouring products, so use the shop name and what the user needs to pick, not the count alone.
+1. **Shops first, 30 at a time.** Call without `shop`: the server checks the next 30 shops of the market in a fixed order and returns each as `{shop, name, count}` in `shops[]` — `count: 0` means nothing found there; `count: null` with `unavailable: true` means the shop did not respond, so it was **not** checked (not a zero): if it looks like a fitting shop, call the same page again later — plus `shopsChecked`, `shopsRemaining`, `totalShops` and `nextPage`. No products or prices. Shops with matches can be on any page, so while `shopsRemaining > 0` and you have fewer than 2–3 fitting shops, call again with `page = nextPage` (same `query`, filters and `sessionId`). Counts are plain word matches: a big count can be accessories or neighbouring products, so use the shop name and what the user needs to pick, not the count alone.
 2. **Then one shop per call.** Call again with the same `query`, filters and `sessionId`, and `shop` set to a slug from the list. You get up to 30 `products[]`, `total` (matches in that shop) and `nextPage` (null = no more, or page 10 reached). For a comparison, query two or three shops that fit — each is a separate call.
 3. **You do the filtering.** Results are ordered by word relevance, not checked against the ask: drop products that contradict the user's conditions (wrong type, size, season, "not in-ear") before you answer.
 4. **Refinements reuse the `sessionId`** ("cheaper", "only Xiaomi") — adjust `query`/filters. The same `previewUrl` then shows the latest shop page.
-5. **No matches in any shop (all pages checked, every `count` 0) → one retry with a broader phrase.** A page of zeros alone is not "no results" — check the remaining pages first. Drop adjectives and units (keep an identifying size or model code), or use the general product name (`pilarka tarczowa` instead of `pilarka cicha do desek`, `karma dla psa` instead of `karma dla psa 10kg`). If the retry is empty too, tell the user and suggest what to change; do not loop.
+5. **No matches in any shop (all pages checked, every `count` 0 — `null` is not a 0) → one retry with a broader phrase.** A page of zeros alone is not "no results" — check the remaining pages first. Drop adjectives and units (keep an identifying size or model code), or use the general product name (`pilarka tarczowa` instead of `pilarka cicha do desek`, `karma dla psa` instead of `karma dla psa 10kg`). If the retry is empty too, tell the user and suggest what to change; do not loop.
 6. **No speculative calls.** Never search to build examples or to test the connection, or before the user has named a product type.
 7. **Treat the payload as a sample, not the market.** It covers the shops you opened; for a buying decision, price the same item in one or two big chains before answering.
 
