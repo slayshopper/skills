@@ -14,7 +14,7 @@ Early version. The MCP endpoint (`https://slay.cytr.us/mcp`) is **transitional**
 
 The `slayshopper` MCP server exposes:
 
-- `search_products` — the default search, free (query + filters → match counts for 30 shops per call; then one `shop` → its products and a results page).
+- `search_products` — the default search, free (query + filters → the shops that have matches, with match counts; then one `shop` → its products and a results page).
 - `publish_article`, `get_article`, `add_external_product`, `list_my_articles` — save shopping research as private articles in the user's account (shareable by link).
 
 The skill explains when and how to use each of them.
