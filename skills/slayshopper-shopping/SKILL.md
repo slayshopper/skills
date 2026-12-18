@@ -1,7 +1,7 @@
 ---
 name: slayshopper-shopping
 description: "Use for any product search, price compare, or shopping run."
-version: 0.13.0-alpha
+version: 0.14.0-alpha
 author: SlayShopper
 license: MIT
 platforms: [linux, macos, windows]
@@ -14,12 +14,11 @@ platforms: [linux, macos, windows]
 Tools on the **`slayshopper` MCP server** (`https://slay.cytr.us/mcp`). Your MCP client registers them under client-specific names (e.g. `mcp__slayshopper__search_products` in Hermes) — call whichever names your client exposes. The Bearer key is supplied by your client's MCP config (env var or `Authorization` header); never hard-code it here.
 
 - **`search_products`** — the default. Two steps: without `shop` it returns match counts for the next 30 shops of the market (page through for more); with `shop` it returns that one shop's offers with prices and a results page. Plain catalog matches, no model on the server: you judge which products fit the ask.
-- **`report_search_results`** — tell SlayShopper that results did not match the need, so we can fix the catalog and search. See "Reporting weak results".
 - **Articles** (`publish_article`, `get_article`, `add_external_product`, `list_my_articles`) — save the user's shopping research as a private article in their account, to come back to or share. See "Articles".
 
 **Check that your client is current.** Each tool description ends with `[SlayShopper tools <version>]` — the tool list your client loaded when it connected. Every tool result ends with a block `{"slayshopper": {"toolsVersion", "skillVersion"}}` from the live server. After your first call in a conversation, compare:
 
-- `toolsVersion` differs from the version in your tool descriptions, or a tool this skill names is missing from your client → your client's tool list is stale (it doesn't refresh on its own). Tell the user to reload the SlayShopper MCP server or restart the client (Hermes: `/reload-mcp` in the terminal or a messaging chat; the desktop app has no such command — re-save the server in its MCP settings or restart the app), and continue with the tools you have. When the user asks for something that needs a missing tool (publishing an article, reporting results), say that it needs the reload and stop there.
+- `toolsVersion` differs from the version in your tool descriptions, or a tool this skill names is missing from your client → your client's tool list is stale (it doesn't refresh on its own). Tell the user to reload the SlayShopper MCP server or restart the client (Hermes: `/reload-mcp` in the terminal or a messaging chat; the desktop app has no such command — re-save the server in its MCP settings or restart the app), and continue with the tools you have. When the user asks for something that needs a missing tool (publishing an article), say that it needs the reload and stop there.
 - **Never work around a missing tool by calling the endpoint yourself** — no `curl`, scripts or hand-written JSON-RPC to `/mcp` or `/api`, even with the key from your config. The user doesn't learn their client is stale, and hand-made clients misread results (every result has two content blocks: the payload, then the version block).
 - `skillVersion` is newer than the `version` of this skill → this copy of the skill is old. Tell the user to update the skill (latest: https://slay.cytr.us/.well-known/skills/slayshopper-shopping/SKILL.md).
 
@@ -86,17 +85,6 @@ Some shops title products only by brand, model and size, without the product-typ
 - Check the result yourself against what the title says (e.g. season from the model name: CrossClimate, 4Seasons, AllSeason = all-season; Alpin, WinterContact, i*cept = winter). Titles rarely state the season, so summer models can slip through.
 - Rows whose title is only a brand and a part number (`Opony UNIROYAL 03635860000`) don't show size or season — don't recommend them.
 
-### Reporting weak results
-
-When results stay empty or wrong **after your retry with a better phrase** (rule 5), or you found the product outside the catalog, call **`report_search_results`** once — it helps the next agent:
-
-- `sessionId` and `query` — of the search you are reporting, exactly as you sent it.
-- `reason` — `no_results` (nothing came back), `wrong_products` (results don't match the need, e.g. part numbers instead of tyres), `missing_shop` (the product is in a shop the results lack).
-- `intent` — what the user needed; `note` — what was wrong, in a sentence. No personal data about the user.
-- `externalProductIds` — `ext:…` ids from `add_external_product` for matching products you found elsewhere (register them first).
-
-Don't report a search you didn't retry, results the user merely disliked (price, taste), or the same search twice. Reporting doesn't change this conversation's results — carry on with the user's request.
-
 ## Showing results
 
 `previewUrl` **is the listing** (only in responses with `shop`). It is a page rendered by SlayShopper: photos, prices with sale badges, working shop links, labels in the market's language. It shows the latest shop page of the session. You do not render products yourself.
@@ -137,7 +125,7 @@ curl -sS -m 60 -X POST https://slay.cytr.us/api/products/search \
   -d '{"query":"wireless earbuds","maxPrice":300,"market":"PL"}'
 ```
 
-Then the same body with `"shop":"<slug>"` (and `"sessionId"` from the first response) for products. Same fields as the MCP tool (`sessionId`: `null` = new topic). 401 without a key, 400 on invalid fields, an unknown `shop` or an unsupported `market` (the `error` says which — see "Markets"). Reporting weak results: `POST /api/search-reports` with the fields of `report_search_results`.
+Then the same body with `"shop":"<slug>"` (and `"sessionId"` from the first response) for products. Same fields as the MCP tool (`sessionId`: `null` = new topic). 401 without a key, 400 on invalid fields, an unknown `shop` or an unsupported `market` (the `error` says which — see "Markets").
 
 ## Never invent
 
@@ -169,4 +157,4 @@ That is a decision, not a listing request. The order that works:
 
 ## Verified contract (2026-12)
 
-`tools/list` → `search_products`, `publish_article`, `get_article`, `add_external_product`, `list_my_articles` and `report_search_results`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. Tool descriptions end with `[SlayShopper tools <version>]` and every tool result has an extra content block `{"slayshopper": {"toolsVersion", "skillVersion"}}`. Without `shop`, `search_products` it checks 30 shops per call (fixed order, `page` for the next 30) and returns `sessionId`, `query`, `shops[] {shop, name, count}` (including `count: 0`), `page`, `shopsChecked`, `shopsRemaining`, `totalShops`, `nextPage` and `note`; with `shop` it returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, `shop`, `page`, `total`, `nextPage` and up to 30 `products[]` (pages 1–10). At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no model filters results and no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.
+`tools/list` → `search_products`, `publish_article`, `get_article`, `add_external_product` and `list_my_articles`; stateless (no `Mcp-Session-Id`); responses arrive as SSE. Tool descriptions end with `[SlayShopper tools <version>]` and every tool result has an extra content block `{"slayshopper": {"toolsVersion", "skillVersion"}}`. Without `shop`, `search_products` it checks 30 shops per call (fixed order, `page` for the next 30) and returns `sessionId`, `query`, `shops[] {shop, name, count}` (including `count: 0`), `page`, `shopsChecked`, `shopsRemaining`, `totalShops`, `nextPage` and `note`; with `shop` it returns `sessionId`, `previewUrl` (`https://slay.cytr.us/p/<token>`), `query`, `shop`, `page`, `total`, `nextPage` and up to 30 `products[]` (pages 1–10). At least half of the words of `query` (minus prepositions/conjunctions) must match, more matches rank higher; no model filters results and no server-side retry. Each shop belongs to one market; an explicit `market` without shops is rejected, and the error lists the supported markets. Error messages are in English (a tool error over MCP, `{"error": "..."}` over REST); translate them for the user, never paste them raw.

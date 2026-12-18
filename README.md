@@ -8,14 +8,13 @@ Early version. The MCP endpoint (`https://slay.cytr.us/mcp`) is **transitional**
 
 ## Contents
 
-- [`skills/slayshopper-shopping/`](skills/slayshopper-shopping/) — product search, price comparison, a link to the results page, weak-result reports and saved shopping articles.
+- [`skills/slayshopper-shopping/`](skills/slayshopper-shopping/) — product search, price comparison, a link to the results page and saved shopping articles.
 
 ## Tools
 
 The `slayshopper` MCP server exposes:
 
 - `search_products` — the default search, free (query + filters → match counts for 30 shops per call; then one `shop` → its products and a results page).
-- `report_search_results` — report empty or wrong results (free).
 - `publish_article`, `get_article`, `add_external_product`, `list_my_articles` — save shopping research as private articles in the user's account (shareable by link).
 
 The skill explains when and how to use each of them.
@@ -115,7 +114,7 @@ curl -sS -X POST https://slay.cytr.us/api/products/search \
   -d '{"query":"wireless earbuds","intent":"wireless earbuds for running, under 300","maxPrice":300,"market":"PL"}'
 ```
 
-See `skills/slayshopper-shopping/SKILL.md` → "REST fallback" for the full contract, including the article and report endpoints.
+See `skills/slayshopper-shopping/SKILL.md` → "REST fallback" for the full contract, including the article endpoints.
 
 ## License
 
