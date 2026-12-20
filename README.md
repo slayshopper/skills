@@ -21,7 +21,7 @@ The skill explains when and how to use each of them.
 
 ## Installation
 
-Every agent needs two things: the **MCP server** (tools and your API key) and the **skill** (how to use the tools). Generate your API key at https://slay.cytr.us/settings and keep it in your client's config or an environment variable — never in the skill.
+Every agent needs two things: the **MCP server** (tools and your API key) and the **skill** (how to use the tools). Get a free API key (a token `ss_mcp_…`, no email or password) at https://browser-slay.cytr.us/token — a short human check — and keep it in your client's config or an environment variable — never in the skill. Limits: 60 searches a minute and 300 a day per token.
 
 ### Hermes
 

@@ -1,7 +1,7 @@
 ---
 name: slayshopper-shopping
 description: "Use for any product search, price compare, or shopping run."
-version: 0.15.0-alpha
+version: 0.16.0-alpha
 author: SlayShopper
 license: MIT
 platforms: [linux, macos, windows]
@@ -11,7 +11,9 @@ platforms: [linux, macos, windows]
 
 > **Status: ALPHA** — the MCP endpoint (`slay.cytr.us`) is transitional; the response contract and fields (`availability`, `brand`, `previewUrl`, `shops`) may change without notice. Not for production.
 
-Tools on the **`slayshopper` MCP server** (`https://slay.cytr.us/mcp`). Your MCP client registers them under client-specific names (e.g. `mcp__slayshopper__search_products` in Hermes) — call whichever names your client exposes. The Bearer key is supplied by your client's MCP config (env var or `Authorization` header); never hard-code it here.
+Tools on the **`slayshopper` MCP server** (`https://slay.cytr.us/mcp`). Your MCP client registers them under client-specific names (e.g. `mcp__slayshopper__search_products` in Hermes) — call whichever names your client exposes. The Bearer key (a token `ss_mcp_…`) is supplied by your client's MCP config (env var or `Authorization` header); never hard-code it here.
+
+**No token yet** (no key in the config, or every call answers 401)? Ask the user to open https://browser-slay.cytr.us/token, confirm they are human and give you the token, then put it where your client keeps the key. **Do not solve the check on that page yourself** — it is for the user. The token is free and needs no email or password.
 
 - **`search_products`** — the default. Two steps: without `shop` it returns the shops of the market that have matches, with match counts; with `shop` it returns that one shop's offers with prices and a results page. Plain catalog matches, no model on the server: you judge which products fit the ask.
 - **Articles** (`publish_article`, `get_article`, `add_external_product`, `list_my_articles`) — save the user's shopping research as a private article in their account, to come back to or share. See "Articles".
@@ -125,7 +127,7 @@ curl -sS -m 60 -X POST https://slay.cytr.us/api/products/search \
   -d '{"query":"wireless earbuds","maxPrice":300,"market":"PL"}'
 ```
 
-Then the same body with `"shop":"<slug>"` (and `"sessionId"` from the first response) for products. Same fields as the MCP tool (`sessionId`: `null` = new topic). 401 without a key, 400 on invalid fields, an unknown `shop` or an unsupported `market` (the `error` says which — see "Markets").
+Then the same body with `"shop":"<slug>"` (and `"sessionId"` from the first response) for products. Same fields as the MCP tool (`sessionId`: `null` = new topic). 401 without a valid token (the `error` says where the user gets one), 429 over the per-token limit, 400 on invalid fields, an unknown `shop` or an unsupported `market` (the `error` says which — see "Markets").
 
 ## Never invent
 
@@ -149,7 +151,8 @@ That is a decision, not a listing request. The order that works:
 ## Failure modes
 
 - **Tool missing, or `toolsVersion` in a result differs from your tool descriptions** — your client loaded the tool list before the server changed and does not refresh it. Ask the user to reload the MCP server or restart the client (see "Check that your client is current"); don't fall back to REST or to hand-made calls to `/mcp`.
-- **401 / "unauthorized"** — key revoked or wrong in the MCP config; regenerate at `slay.cytr.us/settings`.
+- **401 / "unauthorized"** — the token is missing, wrong, revoked or deleted (unused tokens are deleted: no search within a day of creation, or 30 days without use). Ask the user for a new one from https://browser-slay.cytr.us/token (see the top of this skill).
+- **"Search limit reached" / 429** — 60 searches a minute or 300 a day per token (UTC days). Wait as the message says (a minute, or until 00:00 UTC) and tell the user; do not ask for extra tokens to get around it. "Today's search capacity … is used up" (503) is the service's daily ceiling — try again after 00:00 UTC.
 - **Unknown shop** — the slug is not from the `shops` list of this market; call without `shop` and pick from the list.
 - **Error naming your `market` and listing supported codes** — unsupported market; see "Markets". Tell the user, do not fall back to `PL`.
 - **Slow** — `search_products` usually answers in seconds; one retry after a timeout is fine, more is noise. Empty results: see rule 5 under "Calling `search_products`".
