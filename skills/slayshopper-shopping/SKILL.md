@@ -1,7 +1,7 @@
 ---
 name: slayshopper-shopping
 description: "Use for any product search, price compare, or shopping run."
-version: 0.17.0-alpha
+version: 0.18.0-alpha
 author: SlayShopper
 license: MIT
 platforms: [linux, macos, windows]
@@ -110,7 +110,8 @@ An **article** is the user's saved shopping research in their SlayShopper accoun
 
 - Call **`publish_article`** with `title`, `sections` (max 25), `sources` and the `sessionIds` of your `search_products` sessions. Section shapes: `text {heading?, body}`, `product_list {heading?, body?, items: [{productId, role?, note?}]}`, `product_details {heading?, productId, body}`, `summary {heading?, body}`. Product ids come from search results; refer to a product inside text as `[[product id]]`. **No prices in text** — the article shows live prices.
 - **A product you found outside the catalog** (a shop page `search_products` did not return): call **`add_external_product`** with the product page `url`, `title` and current `price` (optional `currency`, `imageLink`, `market`) and use the returned `ext:…` `productId` like a catalog id. Its price is not refreshed — the article shows it with the date you reported it (`priceCheckedAt`); calling again with the same url updates it. Use it only for products the catalog lacks, never to replace ids you got from search.
-- The article is saved right away. Give the user its `url` (opens the article when signed in) and mention they can share it from `articlesUrl`.
+- The article is saved right away. Give the user its `url` exactly as returned and mention they can share it from `articlesUrl`. Both open after signing in: for a token without an account (from https://slay.cytr.us/token) they point to `browser-slay.cytr.us`, where the user signs in **in their own browser with the same token your client uses** (if they no longer have it, tell them where your client keeps it — do not paste it into the chat); for an account with an email they point to `slay.cytr.us`.
+- Share links are the user's decision: do not create, replace or revoke them yourself on the articles page.
 - To change it, call `publish_article` again with the same `articleId` — that saves a new version, which becomes the current one.
 
 **Coming back to it**: **`list_my_articles`** lists the user's articles with `url`, `shareUrl` (when shared) and counts of opens and clicks to shops; **`get_article`** returns one in full. Take prices only from `products[]` (live), never from the text. A product with `priceCheckedAt` is from outside the catalog: its price is from that date, not live — say so.
